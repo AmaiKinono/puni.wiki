@@ -5,6 +5,14 @@ I don't like this kind of operation, so it's not defined in Puni. But I love all
 It would be great if any of you could create an `expand-region` plugin package for Puni and maintain it.
 
 ```elisp
+(defun puni--backward-char-with-spaces ()
+  "Go backward a char and return the point.
+If there are spaces before the cursor, go over them first."
+  (puni--backward-syntax " ")
+  (condition-case _
+      (progn (forward-char -1) (point))
+    (error nil)))
+
 (defun puni--bounds-of-sexp-at-point ()
   "Bounds of sexp at point."
   (save-excursion
@@ -36,8 +44,9 @@ When such a region can't be found, return (BEG . END)."
         (setq new-end (puni-strict-forward-sexp))
         (if (and new-end (> new-end end))
             (setq done t)
-          (setq new-beg (1- new-beg))
-          (when (< new-beg (point-min))
+          (setq new-beg (progn (goto-char new-beg)
+                               (puni--backward-char-with-spaces)))
+          (unless new-beg
             (setq err t))))
       (if (and done (not err))
           (cons new-beg new-end)
@@ -57,30 +66,33 @@ END and goto BEG."
     (goto-char end)
     (activate-mark)))
 
+(defun puni--expand-region (beg end)
+  "Expand balanced region between BEG and END."
+  (pcase-let*
+      ((`(,sexp-beg . ,sexp-end) (save-excursion
+                                   (goto-char beg)
+                                   (puni--bounds-of-sexp-at-point)))
+       (`(,sexps-beg . ,sexps-end) (save-excursion
+                                     (goto-char beg)
+                                     (puni--bounds-of-sexps-around-point))))
+    (cond
+     ((<= beg sexps-beg)
+      (let ((region (puni--find-bigger-balanced-region beg end)))
+        (puni--set-region (car region) (cdr region))))
+     ((and (< sexps-beg beg) (<= beg sexp-beg))
+      (puni--set-region sexps-beg sexps-end))
+     ;; (> beg sexp-beg)
+     (t
+      (puni--set-region sexp-beg sexp-end)))))
+
 (defun puni-expand-region ()
   "Select current sexp, or expand the selection after that."
   (interactive)
   (if (use-region-p)
-      (pcase-let*
-          ((beg (region-beginning))
-           (end (region-end))
-           (`(,sexp-beg . ,sexp-end) (save-excursion
-                                       (goto-char beg)
-                                       (puni--bounds-of-sexp-at-point)))
-           (`(,sexps-beg . ,sexps-end) (save-excursion
-                                         (goto-char beg)
-                                         (puni--bounds-of-sexps-around-point))))
-        (cond
-         ((<= beg sexps-beg)
-          (let ((region (puni--find-bigger-balanced-region beg end)))
-            (puni--set-region (car region) (cdr region))))
-         ((and (< sexps-beg beg) (<= beg sexp-beg))
-          (puni--set-region sexps-beg sexps-end))
-         ;; (> beg sexp-beg)
-         (t
-          (puni--set-region sexp-beg sexp-end))))
+      (puni--expand-region (region-beginning) (region-end))
     (pcase-let
         ((`(,sexp-beg . ,sexp-end) (puni--bounds-of-sexp-at-point)))
-      (puni--set-region sexp-beg sexp-end))))
-
+      (if (eq sexp-beg sexp-end)
+          (puni--expand-region sexp-beg sexp-end)
+        (puni--set-region sexp-beg sexp-end)))))
 ```
