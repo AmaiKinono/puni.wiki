@@ -5,14 +5,6 @@ I don't like this kind of operation, so it's not defined in Puni. But I love all
 It would be great if any of you could create an `expand-region` plugin package for Puni and maintain it.
 
 ```elisp
-(defun puni--backward-char-with-spaces ()
-  "Go backward a char and return the point.
-If there are spaces before the cursor, go over them first."
-  (puni--backward-syntax " ")
-  (condition-case _
-      (progn (forward-char -1) (point))
-    (error nil)))
-
 (defun puni--bounds-of-sexp-at-point ()
   "Bounds of sexp at point."
   (save-excursion
@@ -36,19 +28,12 @@ to, and the end is where `puni-end-of-sexp' takes you to."
 (defun puni--find-bigger-balanced-region (beg end)
   "Find a bigger balanced region than the one between BEG and END.
 When such a region can't be found, return (BEG . END)."
-  (let ((new-beg beg)
-        new-end done err)
+  (let (new-beg new-end)
     (save-excursion
-      (while (and (not done) (not err))
-        (goto-char new-beg)
-        (setq new-end (puni-strict-forward-sexp))
-        (if (and new-end (> new-end end))
-            (setq done t)
-          (setq new-beg (progn (goto-char new-beg)
-                               (puni--backward-char-with-spaces)))
-          (unless new-beg
-            (setq err t))))
-      (if (and done (not err))
+      (goto-char beg)
+      (setq new-beg (puni-up-list 'backward))
+      (setq new-end (puni-strict-forward-sexp))
+      (if (and new-beg new-end)
           (cons new-beg new-end)
         (cons beg end)))))
 
