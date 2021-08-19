@@ -2,7 +2,7 @@
 
 This `kill-line` command will kill backward if nothing can be killed forward. So you can press `C-k` twice to kill the part inside the pairs.
 
-```
+```elisp
 (defun my-kill-line ()
   "Kill a line forward while keeping expressions balanced.
 If nothing can be deleted, kill backward."
