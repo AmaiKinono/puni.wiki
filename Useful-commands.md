@@ -5,7 +5,7 @@ This `kill-line` command will kill backward if nothing can be killed forward. So
 ```elisp
 (defun my-kill-line ()
   "Kill a line forward while keeping expressions balanced.
-If nothing can be deleted, kill backward.  If still nothing ca be
+If nothing can be deleted, kill backward.  If still nothing can be
 deleted, kill the pairs around point."
   (interactive)
   (let ((bounds (puni-bounds-of-list-around-point)))
